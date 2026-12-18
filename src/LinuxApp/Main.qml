@@ -184,6 +184,12 @@ Window {
     Menu {
         id: menu
         objectName: "menu"
+        // Modal, so a click anywhere outside closes it and goes no further:
+        // non-modal, a press outside could reach the handlers under the menu
+        // first (Qt 6.4) and the menu stayed open.
+        modal: true
+        dim: false
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onClosed: keyboard.forceActiveFocus()
         // Qt 6.8 can put the menu in its own window, so it is not clipped by a
         // small mirror window. Older Qt draws it inside the window.
@@ -364,6 +370,81 @@ Window {
         background: Rectangle { color: "#c0202020"; radius: 8 }
     }
     Timer { id: toastTimer; interval: 2500 }
+
+    // Buttons for the iPhone's own controls. They show while the pointer moves
+    // over the window during control, and hide again when it rests.
+    HoverHandler {
+        id: pointer
+        enabled: window.controlling
+        // Qt repeats hover events while the picture redraws, so only a real
+        // move counts.
+        property point last: Qt.point(-1, -1)
+        onPointChanged: {
+            const at = point.position
+            if (Math.abs(at.x - last.x) + Math.abs(at.y - last.y) < 2) return
+            last = at
+            buttonsTimer.restart()
+        }
+    }
+    Timer { id: buttonsTimer; interval: 2500 }
+    Rectangle {
+        id: deviceButtons
+        objectName: "deviceButtons"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        width: buttonRow.implicitWidth + 12
+        height: buttonRow.implicitHeight + 12
+        radius: height / 2
+        color: "#d0202020"
+        visible: window.controlling && mirror.hasPicture && !menu.visible
+            && (buttonsTimer.running || buttonsHover.hovered)
+        // Clicks on the bar stay on it.
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+        HoverHandler { id: buttonsHover }
+
+        component DeviceButton: ToolButton {
+            focusPolicy: Qt.NoFocus
+            palette.buttonText: "white"
+            font.pixelSize: 13
+            ToolTip.visible: hovered
+            ToolTip.delay: 600
+            onReleased: keyboard.forceActiveFocus()
+        }
+        Row {
+            id: buttonRow
+            anchors.centerIn: parent
+            spacing: 2
+            DeviceButton {
+                objectName: "homeButton"
+                text: qsTr("Home")
+                ToolTip.text: qsTr("Home (Ctrl+H)")
+                onClicked: input.home()
+            }
+            DeviceButton {
+                objectName: "appSwitcherButton"
+                text: qsTr("Apps")
+                ToolTip.text: qsTr("App switcher (Ctrl+Shift+H)")
+                onClicked: input.appSwitcher()
+            }
+            DeviceButton {
+                objectName: "lockButton"
+                text: qsTr("Lock")
+                ToolTip.text: qsTr("Lock button (Ctrl+L)")
+                onClicked: input.lockButton()
+            }
+            DeviceButton {
+                text: "\u2212"
+                ToolTip.text: qsTr("Volume down (Ctrl+Down)")
+                onClicked: input.volumeDown()
+            }
+            DeviceButton {
+                text: "+"
+                ToolTip.text: qsTr("Volume up (Ctrl+Up)")
+                onClicked: input.volumeUp()
+            }
+        }
+    }
     Connections {
         target: app
         function onNotice(text) {

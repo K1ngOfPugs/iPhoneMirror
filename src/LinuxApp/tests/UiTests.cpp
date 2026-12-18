@@ -215,6 +215,19 @@ private slots:
         QTRY_VERIFY(QGuiApplication::focusWindow() == window_);
     }
 
+    void clickOutsideClosesTheMenu() {
+        auto* menu = window_->findChild<QObject*>("menu");
+        QVERIFY(menu);
+        input_.calls.clear();
+        QTest::mouseClick(window_, Qt::RightButton, {}, {10, 10});
+        QTRY_VERIFY(menu->property("visible").toBool());
+        QTest::mouseClick(window_, Qt::LeftButton, {},
+            {window_->width() - 5, window_->height() - 5});
+        QTRY_VERIFY(!menu->property("visible").toBool());
+        window_->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window_));
+    }
+
     void controlKeyTogglesControl() {
         QTest::keyClick(window_, Qt::Key_K, Qt::ControlModifier);
         QTRY_VERIFY(input_.enabled);
@@ -293,6 +306,35 @@ private slots:
         QTRY_COMPARE(controller_.muted, !muted);
         input_.enabled = input_.ready = false;
         emit input_.changed();
+    }
+
+    void deviceButtonsShowWhileThePointerMoves() {
+        setPicture(true);
+        input_.enabled = input_.ready = true;
+        emit input_.changed();
+        auto* bar = window_->findChild<QQuickItem*>("deviceButtons");
+        auto* apps = window_->findChild<QQuickItem*>("appSwitcherButton");
+        QVERIFY(bar);
+        QVERIFY(apps);
+        // Hidden once the pointer rests.
+        QTRY_VERIFY_WITH_TIMEOUT(!bar->isVisible(), 5000);
+        const QPoint centre(window_->width() / 2, window_->height() / 2);
+        QTest::mouseMove(window_, centre);
+        QTest::mouseMove(window_, centre + QPoint(5, 5));
+        QTRY_VERIFY(bar->isVisible());
+
+        // A click on a button presses it and is not a touch on the picture.
+        input_.calls.clear();
+        const auto at = apps->mapToScene(
+            QPointF(apps->width() / 2, apps->height() / 2)).toPoint();
+        QTest::mouseMove(window_, at);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, at);
+        QTRY_VERIFY(input_.calls.contains("appSwitcher"));
+        QVERIFY(!input_.calls.contains("down"));
+
+        input_.enabled = input_.ready = false;
+        emit input_.changed();
+        QTRY_VERIFY(!bar->isVisible());
     }
 
     void quitKeyClosesTheWindow() {

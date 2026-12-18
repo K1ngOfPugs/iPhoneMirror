@@ -545,6 +545,26 @@ private:
         auto source_format = static_cast<AVPixelFormat>(source.format);
         if (source_format == AV_PIX_FMT_YUVJ420P)
             source_format = AV_PIX_FMT_YUV420P;
+        const int luma_stride = frame.stride;
+        // A hardware download usually arrives already in the packed format.
+        // swscale's same-format NV12 path drops the chroma plane (all zero, a
+        // green picture), so those rows are copied directly.
+        if (source_format == destination_format) {
+            const auto row_bytes = static_cast<std::size_t>(luma_stride);
+            auto* luma = frame.nv12.data();
+            auto* chroma = luma + row_bytes * height;
+            for (std::uint32_t row = 0; row < height; ++row) {
+                std::memcpy(luma + row_bytes * row,
+                    source.data[0] + static_cast<std::ptrdiff_t>(source.linesize[0]) * row,
+                    row_bytes);
+            }
+            for (std::uint32_t row = 0; row < height / 2U; ++row) {
+                std::memcpy(chroma + row_bytes * row,
+                    source.data[1] + static_cast<std::ptrdiff_t>(source.linesize[1]) * row,
+                    row_bytes);
+            }
+            return frame;
+        }
         if (!scaler_ || scaler_source_format_ != source_format ||
             scaler_source_width_ != static_cast<int>(width) ||
             scaler_source_height_ != static_cast<int>(height)) {
@@ -564,7 +584,6 @@ private:
             scaler_source_height_ = static_cast<int>(height);
         }
 
-        const int luma_stride = frame.stride;
         std::uint8_t* planes[]{frame.nv12.data(),
             frame.nv12.data() + static_cast<std::size_t>(luma_stride) * height,
             nullptr, nullptr};
