@@ -3,7 +3,7 @@
 # The Qt Quick mirroring window. Skipped, not failed, when Qt is absent so a
 # headless build of Core and its tools keeps working.
 
-find_package(Qt6 6.6 QUIET COMPONENTS Gui Qml Quick QuickControls2)
+find_package(Qt6 6.4 QUIET COMPONENTS Gui Qml Quick QuickControls2)
 find_package(Vulkan QUIET)
 if(NOT Qt6_FOUND OR NOT Vulkan_FOUND)
     message(STATUS "LinuxApp: Qt 6.6+ or Vulkan not found; skipping the window")
@@ -63,7 +63,7 @@ install(FILES "${IPHONEMIRROR_WIRELESS_DIR}/wireless_bridge.py"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/iphonemirror/linux_wireless)
 
 # Controls and notices, run headless against stand-ins for session and picture.
-find_package(Qt6 6.6 QUIET COMPONENTS Test)
+find_package(Qt6 6.4 QUIET COMPONENTS Test)
 if(IPHONEMIRROR_BUILD_TESTS AND Qt6Test_FOUND)
     qt_add_executable(iPhoneMirror.LinuxApp.UiTests tests/UiTests.cpp)
     qt_add_resources(iPhoneMirror.LinuxApp.UiTests "ui_under_test" PREFIX "/ui"

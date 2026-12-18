@@ -185,7 +185,9 @@ Window {
         id: menu
         objectName: "menu"
         onClosed: keyboard.forceActiveFocus()
-        popupType: Popup.Window
+        // Qt 6.8 can put the menu in its own window, so it is not clipped by a
+        // small mirror window. Older Qt draws it inside the window.
+        Component.onCompleted: if ("popupType" in menu) menu.popupType = Popup.Window
         MenuItem {
             text: qsTr("Connect over Wi-Fi\tCtrl+W")
             checkable: true

@@ -74,11 +74,24 @@ signals:
     void notice(const QString& text);
 };
 
+// The per-user state folder, $XDG_STATE_HOME/iPhoneMirror. Qt names it from 6.7
+// on; older Qt follows the same XDG rule here.
+[[nodiscard]] QString state_folder() {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+    const auto base = QStandardPaths::writableLocation(
+        QStandardPaths::GenericStateLocation);
+#else
+    auto base = qEnvironmentVariable("XDG_STATE_HOME");
+    if (base.isEmpty() || QDir::isRelativePath(base))
+        base = QDir::home().filePath(".local/state");
+#endif
+    return QDir(base).filePath("iPhoneMirror");
+}
+
 // Core logs next to other per-user state instead of in the shared /tmp.
 void keep_log_private() {
     if (qEnvironmentVariableIsSet("IPHONE_MIRROR_LOG_FILE")) return;
-    const auto folder = QDir(QStandardPaths::writableLocation(
-        QStandardPaths::GenericStateLocation)).filePath("iPhoneMirror");
+    const auto folder = state_folder();
     if (!QDir().mkpath(folder)) return;
     QFile::setPermissions(folder, QFileDevice::ReadOwner |
         QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -172,8 +185,7 @@ void exercise_window(QQuickWindow& window, MirrorItem& mirror,
 }
 
 [[nodiscard]] QString bridge_log() {
-    const auto folder = QDir(QStandardPaths::writableLocation(
-        QStandardPaths::GenericStateLocation)).filePath("iPhoneMirror");
+    const auto folder = state_folder();
     return QDir().mkpath(folder) ? QDir(folder).filePath("bridge.log")
                                  : QString();
 }
