@@ -8,10 +8,13 @@ keyboard.
 
 ## Requirements
 
-- Qt 6.6 or later (Gui, Qml, Quick, Quick Controls 2)
-- Vulkan 1.2 with `VK_KHR_external_memory_fd` and
-  `VK_KHR_external_semaphore_fd`, plus the Vulkan headers to build
-- libusb, OpenSSL, libudev, FFmpeg, PipeWire, libplacebo; CMake and Ninja
+- Qt 6.4 or later (Gui, Qml, Quick, Quick Controls 2)
+- Vulkan 1.2 with `VK_KHR_external_memory_fd`, plus the Vulkan headers to
+  build. `VK_KHR_external_semaphore_fd` is used when the driver has it; without
+  it (Mesa's lavapipe, some virtual GPUs) the picture is handed over with a
+  wait on the CPU instead
+- libusb, OpenSSL, libudev, FFmpeg 6.1 or later, PipeWire, libplacebo 6 or
+  later; CMake 3.25 or later and Ninja
 - A `usbmuxd` that supports the capture configuration. Release 1.1.1 does not.
   Commit `3ded00c` is the one verified here (see `LINUX_PORT.md`)
 - The udev rule, so your session may open the device:
@@ -24,6 +27,21 @@ sudo udevadm control --reload-rules
 Hardware decoding uses Vulkan Video when the GPU offers it, then VA-API, then
 software.
 
+On Ubuntu 24.04 or Debian 13 the build dependencies are:
+
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config \
+    libusb-1.0-0-dev libssl-dev libudev-dev libavcodec-dev libavutil-dev \
+    libswscale-dev libavformat-dev libpipewire-0.3-dev libplacebo-dev \
+    libvulkan-dev qt6-base-dev qt6-base-private-dev qt6-declarative-dev \
+    qml6-module-qtquick qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+    qml6-module-qtquick-window qml6-module-qtqml-workerscript
+```
+
+If CMake prints `LinuxApp: Qt 6.4+ or Vulkan not found; skipping the window`,
+one of the Qt or Vulkan development packages is missing.
+
 ## Build and install
 
 ```sh
@@ -32,6 +50,9 @@ cmake -S . -B build/release -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/release
 cmake --install build/release
 ```
+
+`ctest --test-dir build/release --output-on-failure` runs the tests; none
+needs a device or a GPU.
 
 This installs `iphonemirror`, its library, an icon and an "iPhone Mirror"
 launcher entry. To uninstall, delete the files listed in
@@ -58,6 +79,13 @@ On Wayland, use KWin's window menu (Alt+F3) to keep the window above others.
 
 Options: `--device <udid>` picks one device; `--wireless` starts over Wi-Fi;
 `--stats` prints frame counters for the cable connection.
+
+To check the window and the GPU path without a device, show a raw NV12 picture:
+
+```sh
+ffmpeg -f lavfi -i testsrc2=size=390x844 -frames:v 1 -pix_fmt nv12 -f rawvideo test.nv12
+iphonemirror --test-image 390x844:test.nv12
+```
 
 While mirroring, iOS shows a demonstration status bar (9:41 and placeholder
 date and battery values). This comes with the capture mode in use and ends with

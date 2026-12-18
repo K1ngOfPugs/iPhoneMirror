@@ -6,7 +6,7 @@
 find_package(Qt6 6.4 QUIET COMPONENTS Gui Qml Quick QuickControls2)
 find_package(Vulkan QUIET)
 if(NOT Qt6_FOUND OR NOT Vulkan_FOUND)
-    message(STATUS "LinuxApp: Qt 6.6+ or Vulkan not found; skipping the window")
+    message(STATUS "LinuxApp: Qt 6.4+ or Vulkan not found; skipping the window")
     return()
 endif()
 
