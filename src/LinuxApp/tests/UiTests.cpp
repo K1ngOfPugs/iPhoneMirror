@@ -84,6 +84,48 @@ private:
     void note(const QString& call) { calls << call; }
 };
 
+class FakeBluetooth final : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool enabled MEMBER enabled NOTIFY changed)
+    Q_PROPERTY(bool connected MEMBER connected NOTIFY changed)
+    Q_PROPERTY(QString message MEMBER message NOTIFY changed)
+    Q_PROPERTY(QString deviceName MEMBER deviceName NOTIFY changed)
+    Q_PROPERTY(double pointerSpeed MEMBER pointerSpeed NOTIFY changed)
+    Q_PROPERTY(bool landscapeTurnedLeft MEMBER landscapeTurnedLeft NOTIFY changed)
+
+public:
+    bool enabled{};
+    bool connected{};
+    QString message;
+    QString deviceName;
+    double pointerSpeed{5.0};
+    bool landscapeTurnedLeft{};
+    QStringList calls;
+    QList<QPointF> points;
+
+    Q_INVOKABLE void pointer(qreal x, qreal y, qreal, qreal) {
+        calls << "pointer";
+        points << QPointF(x, y);
+    }
+    Q_INVOKABLE void button(int, bool pressed) { calls << (pressed ? "down" : "up"); }
+    Q_INVOKABLE void wheel(qreal) { calls << "wheel"; }
+    Q_INVOKABLE bool key(quint32, bool pressed) { calls << (pressed ? "press" : "release"); return true; }
+    Q_INVOKABLE void releaseAll() { calls << "releaseAll"; }
+    Q_INVOKABLE void realign() { calls << "realign"; }
+    Q_INVOKABLE void home() { calls << "home"; }
+    Q_INVOKABLE void appSwitcher() { calls << "appSwitcher"; }
+    Q_INVOKABLE void controlCenter() { calls << "controlCenter"; }
+    Q_INVOKABLE void notificationCenter() { calls << "notificationCenter"; }
+    Q_INVOKABLE void search() { calls << "search"; }
+    Q_INVOKABLE void lockButton() { calls << "lock"; }
+    Q_INVOKABLE void volumeUp() { calls << "volumeUp"; }
+    Q_INVOKABLE void volumeDown() { calls << "volumeDown"; }
+    Q_INVOKABLE void paste() { calls << "paste"; }
+
+signals:
+    void changed();
+};
+
 class FakeMirror : public QQuickItem {
     Q_OBJECT
     Q_PROPERTY(bool active MEMBER active NOTIFY changed)
@@ -117,6 +159,7 @@ private slots:
         engine_.rootContext()->setContextProperty("controller", &controller_);
         engine_.rootContext()->setContextProperty("app", &app_);
         engine_.rootContext()->setContextProperty("input", &input_);
+        engine_.rootContext()->setContextProperty("bluetooth", &bluetooth_);
         engine_.load(QUrl("qrc:/ui/Main.qml"));
         QVERIFY(!engine_.rootObjects().isEmpty());
         window_ = qobject_cast<QQuickWindow*>(engine_.rootObjects().constFirst());
@@ -337,6 +380,55 @@ private slots:
         QTRY_VERIFY(!bar->isVisible());
     }
 
+    void bluetoothDrivesThePointerAndKeys() {
+        setPicture(true);
+        mirror_->sourceSize = QSize(1179, 2556);
+        emit mirror_->sourceSizeChanged();
+        // While waiting for the iPhone, the panel says what to do.
+        bluetooth_.enabled = true;
+        bluetooth_.message = QStringLiteral("Pair with iPhone Mirror");
+        emit bluetooth_.changed();
+        QTRY_VERIFY(visibleText("Pair with iPhone Mirror"));
+
+        bluetooth_.connected = true;
+        emit bluetooth_.changed();
+        QTRY_VERIFY(!visibleText("Pair with iPhone Mirror"));
+        bluetooth_.calls.clear();
+        input_.calls.clear();
+
+        // Hovering moves the iPhone's pointer; a click presses its button.
+        const QPoint centre(window_->width() / 2, window_->height() / 2);
+        QTest::mouseMove(window_, centre - QPoint(10, 10));
+        QTest::mouseMove(window_, centre);
+        QTRY_VERIFY(bluetooth_.calls.contains("pointer"));
+        QVERIFY(qAbs(bluetooth_.points.last().x() - 0.5) < 0.02);
+        QVERIFY(qAbs(bluetooth_.points.last().y() - 0.5) < 0.02);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, centre);
+        QTRY_VERIFY(bluetooth_.calls.contains("up"));
+        QVERIFY(bluetooth_.calls.contains("down"));
+        QTest::keyClick(window_, Qt::Key_A);
+        QTRY_VERIFY(bluetooth_.calls.contains("press"));
+        QTest::keyClick(window_, Qt::Key_H, Qt::ControlModifier);
+        QTRY_VERIFY(bluetooth_.calls.contains("home"));
+        QTest::keyClick(window_, Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        QTRY_VERIFY(bluetooth_.calls.contains("controlCenter"));
+        QVERIFY(input_.calls.isEmpty());
+
+        // Touch through the developer services takes over once it is ready.
+        input_.enabled = input_.ready = true;
+        emit input_.changed();
+        bluetooth_.calls.clear();
+        QTest::keyClick(window_, Qt::Key_H, Qt::ControlModifier);
+        QTRY_VERIFY(input_.calls.contains("home"));
+        QVERIFY(!bluetooth_.calls.contains("home"));
+
+        input_.enabled = input_.ready = false;
+        emit input_.changed();
+        bluetooth_.enabled = bluetooth_.connected = false;
+        emit bluetooth_.changed();
+        setPicture(false);
+    }
+
     void quitKeyClosesTheWindow() {
         QTest::keyClick(window_, Qt::Key_Q, Qt::ControlModifier);
         QTRY_VERIFY(!window_->isVisible());
@@ -364,6 +456,7 @@ private:
     FakeController controller_;
     FakeApp app_;
     FakeInput input_;
+    FakeBluetooth bluetooth_;
     QQmlApplicationEngine engine_;
     QQuickWindow* window_{};
     FakeMirror* mirror_{};

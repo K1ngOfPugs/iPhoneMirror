@@ -147,6 +147,45 @@ Plain letters and double click go to the device while controlling. Move a
 borderless window with Meta+drag. Shortcuts that Plasma claims never reach the
 app. The helper's log is `~/.local/state/iPhoneMirror/bridge.log`.
 
+## Bluetooth control
+
+Without Developer Mode, the computer can act as a Bluetooth keyboard and mouse
+for the device instead. This works on any iOS or iPadOS version with
+AssistiveTouch, needs a Bluetooth LE adapter and BlueZ (`bluetoothd`), and
+needs no setup script.
+
+1. Right click, **Bluetooth** › **Bluetooth keyboard and mouse**. The computer
+   starts advertising as **iPhone Mirror**.
+2. On the device open Settings › Bluetooth and connect to it. The device list
+   may show the computer's own Bluetooth name (`bluetoothctl show`) instead.
+   Accept the pairing request.
+3. Turn on Settings › Accessibility › Touch › AssistiveTouch to see the
+   pointer.
+
+Bluetooth control only acts while control over the cable or Wi-Fi is not ready;
+when both are on, touch control wins. The choice and the pointer settings are
+remembered.
+
+| With Bluetooth | Input |
+|---|---|
+| Move the device's pointer | Move the mouse over the picture |
+| Tap, drag | Left click, drag |
+| Scroll | Wheel |
+| Type, paste | The keyboard, Ctrl+V |
+| Home / app switcher / search | Ctrl+H / Ctrl+Shift+H / Ctrl+Space |
+| Control Center / Notification Center | Ctrl+Shift+C / Ctrl+Shift+N |
+| Lock, volume | Ctrl+L, Ctrl+Up / Ctrl+Down |
+| Line the pointer up again | Ctrl+Shift+A, or move out of the picture and back |
+
+The device's pointer moves relative to its last position, so the app pushes it
+into a corner first and follows from there. If it drifts, line it up again. If
+it moves too far or too little, use **Faster pointer** or **Slower pointer** in
+the Bluetooth menu. If the pointer moves the wrong way in landscape, toggle
+**Landscape turned left**.
+
+To forget the pairing, remove **iPhone Mirror** on the device and the device in
+`bluetoothctl` (`remove <address>`).
+
 ## Wi-Fi
 
 The cable is needed once, to set things up. Mirroring over Wi-Fi needs iOS or
@@ -182,6 +221,9 @@ If several devices have been paired, the most recently paired one is used unless
 | Black picture on some videos | Protected content cannot be mirrored |
 | Wi-Fi: "Looking for your iPhone" does not end | Wake the device; both must be on the same network, and the network must allow devices to find each other |
 | Wi-Fi: "No picture yet" | Unlock the device |
+| Bluetooth: "The Bluetooth service (bluetoothd) is not running" | Install BlueZ (`sudo apt install bluez`) and `sudo systemctl enable --now bluetooth` |
+| Bluetooth: the device does not list the computer | Unblock it with `rfkill unblock bluetooth`; turn Bluetooth control off and on; on the device, forget an old pairing |
+| Bluetooth: connected but no pointer | Turn on AssistiveTouch |
 
 The log is `~/.local/state/iPhoneMirror/core.log`. Device serials are hashed in
 it.

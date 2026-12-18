@@ -25,7 +25,12 @@ Window {
         ? Math.min(width, height) * 0.12 : 0
 
     // While the device takes input, plain keys and clicks belong to it.
-    readonly property bool controlling: input.ready
+    // Control through the developer services (touch) wins; otherwise the
+    // computer acts as a Bluetooth keyboard and mouse.
+    readonly property bool viaBluetooth: !input.ready && bluetooth.connected
+    readonly property bool controlling: input.ready || viaBluetooth
+    // Whichever of the two is driving the iPhone.
+    readonly property var device: viaBluetooth ? bluetooth : input
 
     // A pointer position as fractions of the picture.
     function onPicture(x, y) {
@@ -35,7 +40,7 @@ Window {
         return Qt.point((x - rect.x) / rect.width, (y - rect.y) / rect.height)
     }
 
-    onActiveChanged: if (!active) input.releaseAll()
+    onActiveChanged: if (!active) { input.releaseAll(); bluetooth.releaseAll() }
     // Typing reaches the device as soon as control is ready, wherever the focus
     // was before.
     onControllingChanged: if (controlling) keyboard.forceActiveFocus()
@@ -127,18 +132,19 @@ Window {
         Keys.onPressed: event => {
             if (window.controlling)
                 event.accepted = event.isAutoRepeat
-                    || input.key(event.nativeScanCode, true)
+                    || window.device.key(event.nativeScanCode, true)
         }
         Keys.onReleased: event => {
             if (window.controlling)
                 event.accepted = event.isAutoRepeat
-                    || input.key(event.nativeScanCode, false)
+                    || window.device.key(event.nativeScanCode, false)
         }
     }
 
+    // Touch through the developer services.
     MouseArea {
         anchors.fill: parent
-        enabled: window.controlling
+        enabled: input.ready
         acceptedButtons: Qt.LeftButton
         preventStealing: true
         onPressed: mouse => {
@@ -163,6 +169,36 @@ Window {
             input.scroll(at.x, at.y, wheel.angleDelta.x / 1440,
                 wheel.angleDelta.y / 1440)
         }
+    }
+
+    // A Bluetooth mouse: the iPhone's pointer follows this one over the
+    // picture, and leaving the picture lines it up again.
+    MouseArea {
+        id: bluetoothMouse
+        objectName: "bluetoothMouse"
+        anchors.fill: parent
+        enabled: window.viaBluetooth
+        hoverEnabled: true
+        acceptedButtons: Qt.LeftButton
+        preventStealing: true
+        function follow(x, y) {
+            const at = window.onPicture(x, y)
+            const source = mirror.sourceSize
+            if (at) bluetooth.pointer(at.x, at.y, source.width, source.height)
+        }
+        onPositionChanged: mouse => follow(mouse.x, mouse.y)
+        onPressed: mouse => {
+            keyboard.forceActiveFocus()
+            follow(mouse.x, mouse.y)
+            bluetooth.button(1, true)
+        }
+        onReleased: mouse => bluetooth.button(1, false)
+        onExited: {
+            const source = mirror.sourceSize
+            bluetooth.pointer(-1, -1, source.width, source.height)
+        }
+        onCanceled: bluetooth.releaseAll()
+        onWheel: wheel => bluetooth.wheel(wheel.angleDelta.y)
     }
 
     TapHandler {
@@ -206,40 +242,82 @@ Window {
             checked: input.enabled
             onTriggered: input.enabled = checked
         }
+        Menu {
+            id: bluetoothMenu
+            objectName: "bluetoothMenu"
+            title: qsTr("Bluetooth")
+            MenuItem {
+                objectName: "bluetoothItem"
+                text: qsTr("Bluetooth keyboard and mouse")
+                checkable: true
+                checked: bluetooth.enabled
+                onTriggered: bluetooth.enabled = checked
+            }
+            MenuItem {
+                text: qsTr("Control Center\tCtrl+Shift+C")
+                enabled: window.viaBluetooth
+                onTriggered: bluetooth.controlCenter()
+            }
+            MenuItem {
+                text: qsTr("Notification Center\tCtrl+Shift+N")
+                enabled: window.viaBluetooth
+                onTriggered: bluetooth.notificationCenter()
+            }
+            MenuItem {
+                text: qsTr("Line up the pointer\tCtrl+Shift+A")
+                enabled: window.viaBluetooth
+                onTriggered: bluetooth.realign()
+            }
+            MenuSeparator {}
+            MenuItem {
+                text: qsTr("Faster pointer (%1)").arg(bluetooth.pointerSpeed.toFixed(1))
+                onTriggered: bluetooth.pointerSpeed = Math.min(20, bluetooth.pointerSpeed + 0.5)
+            }
+            MenuItem {
+                text: qsTr("Slower pointer")
+                onTriggered: bluetooth.pointerSpeed = Math.max(0.5, bluetooth.pointerSpeed - 0.5)
+            }
+            MenuItem {
+                text: qsTr("Landscape turned left")
+                checkable: true
+                checked: bluetooth.landscapeTurnedLeft
+                onTriggered: bluetooth.landscapeTurnedLeft = checked
+            }
+        }
         MenuItem {
             text: qsTr("Home\tCtrl+H")
             enabled: window.controlling
-            onTriggered: input.home()
+            onTriggered: window.device.home()
         }
         MenuItem {
             text: qsTr("App switcher\tCtrl+Shift+H")
             enabled: window.controlling
-            onTriggered: input.appSwitcher()
+            onTriggered: window.device.appSwitcher()
         }
         MenuItem {
             text: qsTr("Search\tCtrl+Space")
             enabled: window.controlling
-            onTriggered: input.search()
+            onTriggered: window.device.search()
         }
         MenuItem {
             text: qsTr("Lock button\tCtrl+L")
             enabled: window.controlling
-            onTriggered: input.lockButton()
+            onTriggered: window.device.lockButton()
         }
         MenuItem {
             text: qsTr("Volume up\tCtrl+Up")
             enabled: window.controlling
-            onTriggered: input.volumeUp()
+            onTriggered: window.device.volumeUp()
         }
         MenuItem {
             text: qsTr("Volume down\tCtrl+Down")
             enabled: window.controlling
-            onTriggered: input.volumeDown()
+            onTriggered: window.device.volumeDown()
         }
         MenuItem {
             text: qsTr("Paste\tCtrl+V")
             enabled: window.controlling
-            onTriggered: input.paste()
+            onTriggered: window.device.paste()
         }
         MenuSeparator {}
         MenuItem {
@@ -302,18 +380,22 @@ Window {
         onActivated: controller.wireless = !controller.wireless
     }
     Shortcut { sequence: "Ctrl+K"; onActivated: input.enabled = !input.enabled }
-    Shortcut { sequence: "Ctrl+H"; enabled: window.controlling; onActivated: input.home() }
-    Shortcut { sequence: "Ctrl+Shift+H"; enabled: window.controlling; onActivated: input.appSwitcher() }
-    Shortcut { sequence: "Ctrl+Space"; enabled: window.controlling; onActivated: input.search() }
-    Shortcut { sequence: "Ctrl+L"; enabled: window.controlling; onActivated: input.lockButton() }
-    Shortcut { sequence: "Ctrl+Up"; enabled: window.controlling; onActivated: input.volumeUp() }
-    Shortcut { sequence: "Ctrl+Down"; enabled: window.controlling; onActivated: input.volumeDown() }
-    Shortcut { sequence: "Ctrl+V"; enabled: window.controlling; onActivated: input.paste() }
+    Shortcut { sequence: "Ctrl+H"; enabled: window.controlling; onActivated: window.device.home() }
+    Shortcut { sequence: "Ctrl+Shift+H"; enabled: window.controlling; onActivated: window.device.appSwitcher() }
+    Shortcut { sequence: "Ctrl+Space"; enabled: window.controlling; onActivated: window.device.search() }
+    Shortcut { sequence: "Ctrl+L"; enabled: window.controlling; onActivated: window.device.lockButton() }
+    Shortcut { sequence: "Ctrl+Up"; enabled: window.controlling; onActivated: window.device.volumeUp() }
+    Shortcut { sequence: "Ctrl+Down"; enabled: window.controlling; onActivated: window.device.volumeDown() }
+    Shortcut { sequence: "Ctrl+V"; enabled: window.controlling; onActivated: window.device.paste() }
+    Shortcut { sequence: "Ctrl+Shift+C"; enabled: window.viaBluetooth; onActivated: bluetooth.controlCenter() }
+    Shortcut { sequence: "Ctrl+Shift+N"; enabled: window.viaBluetooth; onActivated: bluetooth.notificationCenter() }
+    Shortcut { sequence: "Ctrl+Shift+A"; enabled: window.viaBluetooth; onActivated: bluetooth.realign() }
     // Named outright: StandardKey.Quit has no binding on every platform theme.
     Shortcut { sequence: "Ctrl+Q"; onActivated: window.close() }
 
     // How control is getting on, until it works.
     Rectangle {
+        id: controlPanel
         objectName: "controlPanel"
         anchors.left: parent.left
         anchors.right: parent.right
@@ -321,7 +403,7 @@ Window {
         anchors.margins: 12
         // Over Wi-Fi the window's own notice reports the connection until a
         // picture is up.
-        visible: input.enabled && !input.ready
+        visible: input.enabled && !input.ready && !window.viaBluetooth
             && (!controller.wireless || mirror.hasPicture || input.needsAction)
         height: controlColumn.implicitHeight + 20
         radius: 10
@@ -354,6 +436,54 @@ Window {
                     onClicked: input.retry()
                 }
             }
+        }
+    }
+
+    // How Bluetooth control is getting on, until the iPhone connects.
+    Rectangle {
+        objectName: "bluetoothPanel"
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: controlPanel.visible ? controlPanel.top : parent.bottom
+        anchors.margins: 12
+        visible: bluetooth.enabled && !bluetooth.connected
+        height: bluetoothColumn.implicitHeight + 20
+        radius: 10
+        color: "#e0202020"
+
+        MouseArea { anchors.fill: parent }
+
+        ColumnLayout {
+            id: bluetoothColumn
+            anchors.fill: parent
+            anchors.margins: 10
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: "white"
+                text: bluetooth.message
+            }
+            Button {
+                Layout.alignment: Qt.AlignRight
+                text: qsTr("Turn off Bluetooth")
+                focusPolicy: Qt.NoFocus
+                onClicked: bluetooth.enabled = false
+            }
+        }
+    }
+    Connections {
+        target: bluetooth
+        property bool was: false
+        function onChanged() {
+            if (bluetooth.connected === was) return
+            was = bluetooth.connected
+            toast.text = was
+                ? (bluetooth.deviceName !== ""
+                    ? qsTr("Bluetooth: %1 connected").arg(bluetooth.deviceName)
+                    : qsTr("Bluetooth: iPhone connected"))
+                : qsTr("Bluetooth: iPhone disconnected")
+            toastTimer.restart()
+            if (was) keyboard.forceActiveFocus()
         }
     }
 
@@ -419,29 +549,29 @@ Window {
                 objectName: "homeButton"
                 text: qsTr("Home")
                 ToolTip.text: qsTr("Home (Ctrl+H)")
-                onClicked: input.home()
+                onClicked: window.device.home()
             }
             DeviceButton {
                 objectName: "appSwitcherButton"
                 text: qsTr("Apps")
                 ToolTip.text: qsTr("App switcher (Ctrl+Shift+H)")
-                onClicked: input.appSwitcher()
+                onClicked: window.device.appSwitcher()
             }
             DeviceButton {
                 objectName: "lockButton"
                 text: qsTr("Lock")
                 ToolTip.text: qsTr("Lock button (Ctrl+L)")
-                onClicked: input.lockButton()
+                onClicked: window.device.lockButton()
             }
             DeviceButton {
                 text: "\u2212"
                 ToolTip.text: qsTr("Volume down (Ctrl+Down)")
-                onClicked: input.volumeDown()
+                onClicked: window.device.volumeDown()
             }
             DeviceButton {
                 text: "+"
                 ToolTip.text: qsTr("Volume up (Ctrl+Up)")
-                onClicked: input.volumeUp()
+                onClicked: window.device.volumeUp()
             }
         }
     }
