@@ -261,6 +261,11 @@ public:
             if (hardware_path_allowed("vulkan") &&
                 supports_hardware(*codec, AV_HWDEVICE_TYPE_VULKAN)) {
                 vulkan_device = acquire_linux_vulkan_device(nullptr, unavailable);
+                if (vulkan_device && !vulkan_device->can_decode_video()) {
+                    unavailable = std::format("{} has no Vulkan Video decode queue",
+                        vulkan_device->name());
+                    vulkan_device.reset();
+                }
                 if (vulkan_device) {
                     hw_device.reset(av_buffer_ref(vulkan_device->av_device()));
                     if (!hw_device)
