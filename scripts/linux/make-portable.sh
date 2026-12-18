@@ -6,7 +6,10 @@
 # library, the C++ runtime, GPU drivers and their loaders, X11/Wayland,
 # fonts, D-Bus, udev, PipeWire, ALSA and libusb.
 #
-# Usage: scripts/linux/make-portable.sh [output-dir]
+# Usage: [VERSION=1.2.3] scripts/linux/make-portable.sh [output-dir]
+#
+# Set IPHONEMIRROR_DECODER to a decoder built by setup-wireless.sh to ship it,
+# so Wi-Fi mirroring works without building it on the user's machine.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -53,7 +56,7 @@ Qml2Imports = qml
 EOF
 
 # Libraries that must come from the host.
-skip='^(ld-linux|libc|libm|libdl|libpthread|librt|libutil|libresolv|libnsl|libanl|libstdc\+\+|libgcc_s|libGL|libGLX|libEGL|libGLdispatch|libOpenGL|libgbm|libdrm|libvulkan|libva|libvdpau|libOpenCL|libnvidia|libX|libxcb\.|libxcb-(dri|glx|present|sync|xfixes|randr|shm|render|shape)|libxkbcommon|libwayland|libfontconfig|libfreetype|libharfbuzz|libexpat|libz\.|libdbus|libsystemd|libudev|libpipewire|libasound|libpulse|libusb|libuuid|libblkid|libmount|libselinux|libcap|libgpg-error|libgcrypt|libglib|libgobject|libgio|libgmodule|libgthread|libffi|libpcre)'
+skip='^(ld-linux[^/]*|(libc|libm|libdl|libpthread|librt|libutil|libresolv|libnsl|libanl|libstdc\+\+|libgcc_s|libz|libcap|libxcb|libxcb-(dri2|dri3|glx|present|sync|xfixes|randr|shm|render|shape)|libpcre2-8|libffi|libexpat|libuuid|libblkid|libmount|libselinux|libudev|libsystemd|libusb-1\.0|libpipewire-0\.3|libasound|libpulse|libdbus-1|libvulkan|libgbm|libdrm|libfontconfig|libfreetype|libharfbuzz|libgpg-error|libgcrypt|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libgthread-2\.0)\.so|libGL|libEGL|libOpenGL|libva|libnvidia|libX|libxkbcommon|libwayland)'
 
 copy_deps() {
     local f="$1" dep path base
@@ -82,6 +85,17 @@ while IFS= read -r f; do
 done < <(find "$DIR/plugins" "$DIR/qml" -name '*.so')
 strip --strip-unneeded "$DIR"/lib/*.so* 2>/dev/null || true
 
+if [ -n "${IPHONEMIRROR_DECODER:-}" ]; then
+    mkdir -p "$DIR/libexec/iphonemirror"
+    install -m 0755 "$IPHONEMIRROR_DECODER" "$DIR/libexec/iphonemirror/iphonemirror-wireless-decoder"
+    for license in "$(dirname "$IPHONEMIRROR_DECODER")"/LICENSE.*; do
+        [ -f "$license" ] && cp "$license" "$DIR/libexec/iphonemirror/"
+    done
+fi
+install -m 0755 "$ROOT/scripts/linux/setup-control.sh" "$DIR/setup-control.sh"
+install -m 0755 "$ROOT/scripts/linux/portable-install.sh" "$DIR/install.sh"
+cp "$ROOT/LICENSE" "$DIR/" 2>/dev/null || true
+
 mkdir -p "$DIR/share/iphonemirror/udev"
 cp "$ROOT/tools/linux/70-iphonemirror.rules" "$DIR/share/iphonemirror/udev/"
 cp "$ROOT/docs/LINUX_APP.md" "$DIR/"
@@ -96,19 +110,34 @@ iPhone Mirror for Linux (portable build)
 
 This folder carries its own Qt, FFmpeg and libplacebo. The host still needs:
 a Vulkan driver (Mesa or the vendor driver) and the Vulkan loader, X11 or
-Wayland, fontconfig, PipeWire, libudev, libusb-1.0 and usbmuxd.
+Wayland, fontconfig, PipeWire, libudev, libusb-1.0, and usbmuxd for USB.
 
-Start:
+Run it in place:
   ./iphonemirror
 
-For a USB device, install the udev rule once:
+Or install it (adds a menu entry and the iphonemirror command):
+  ./install.sh                 for this user, in ~/.local
+  sudo ./install.sh --system   for everyone, in /opt (also installs the udev rule)
+  ./install.sh --uninstall     removes it again (add --system for /opt)
+
+For a USB device, install the udev rule once (install.sh --system does this):
   sudo install -m 0644 share/iphonemirror/udev/70-iphonemirror.rules /etc/udev/rules.d/
   sudo udevadm control --reload-rules
 
-Wired capture needs a usbmuxd newer than 1.1.1 (git master). Touch control
-and Wi-Fi mirroring need the setup in LINUX_APP.md.
+Touch control and Wi-Fi mirroring need a Python helper environment. Install uv
+(https://docs.astral.sh/uv/), then run, as your user:
+  ./setup-control.sh
+The Wi-Fi decoder is included when this build ships libexec/iphonemirror.
+
+Wired capture needs a usbmuxd newer than 1.1.1 (git master).
 Log: ~/.local/state/iPhoneMirror/core.log
 EOF
 
-tar -C "$OUT" -czf "$OUT/$NAME.tar.gz" "$NAME"
-echo "$OUT/$NAME.tar.gz"
+archive="$NAME"
+if [ -n "${VERSION:-}" ]; then
+    echo "$VERSION" > "$DIR/VERSION"
+    archive="iphonemirror-$VERSION-linux-$(uname -m)"
+fi
+tar -C "$OUT" -czf "$OUT/$archive.tar.gz" "$NAME"
+(cd "$OUT" && sha256sum "$archive.tar.gz" > "$archive.tar.gz.sha256")
+echo "$OUT/$archive.tar.gz"

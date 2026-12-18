@@ -64,7 +64,14 @@ launcher entry. To uninstall, delete the files listed in
 folder and tarball that carry their own Qt, FFmpeg and libplacebo, so the
 app runs on distributions with other versions of them. The host still needs
 a Vulkan driver, X11 or Wayland, fontconfig, PipeWire, libudev, libusb and
-usbmuxd. Start it with `./iphonemirror` in the unpacked folder.
+usbmuxd. Start it with `./iphonemirror` in the unpacked folder, or run
+`./install.sh` to add a menu entry and the `iphonemirror` command. Set
+`IPHONEMIRROR_DECODER` to a decoder built by `setup-wireless.sh` to ship it in
+the folder, so Wi-Fi mirroring needs no build on the user's machine.
+
+Every push to the Linux branches runs `.github/workflows/linux-release.yml`,
+which builds this folder (with the decoder) and publishes it as a
+`linux-<version>` pre-release.
 
 ## Use
 

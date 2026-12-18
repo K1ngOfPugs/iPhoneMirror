@@ -179,9 +179,16 @@ void exercise_window(QQuickWindow& window, MirrorItem& mirror,
 [[nodiscard]] QString wireless_decoder() {
     const auto chosen = qEnvironmentVariable("IPHONEMIRROR_DECODER");
     if (!chosen.isEmpty()) return chosen;
-    return QDir(QStandardPaths::writableLocation(
+    // One built by scripts/linux/setup-wireless.sh wins over the one a
+    // packaged build ships next to the app.
+    const auto built = QDir(QStandardPaths::writableLocation(
         QStandardPaths::GenericDataLocation))
         .filePath("iphonemirror/decoder/iphonemirror-wireless-decoder");
+    if (QFile::exists(built)) return built;
+    const auto bundled = QDir(QCoreApplication::applicationDirPath())
+        .filePath("../libexec/iphonemirror/iphonemirror-wireless-decoder");
+    if (QFile::exists(bundled)) return QDir::cleanPath(bundled);
+    return built;
 }
 
 [[nodiscard]] QString bridge_log() {
