@@ -58,6 +58,14 @@ This installs `iphonemirror`, its library, an icon and an "iPhone Mirror"
 launcher entry. To uninstall, delete the files listed in
 `build/release/install_manifest.txt`.
 
+### Portable build
+
+`scripts/linux/make-portable.sh [output-dir]` (needs `patchelf`) builds a
+folder and tarball that carry their own Qt, FFmpeg and libplacebo, so the
+app runs on distributions with other versions of them. The host still needs
+a Vulkan driver, X11 or Wayland, fontconfig, PipeWire, libudev, libusb and
+usbmuxd. Start it with `./iphonemirror` in the unpacked folder.
+
 ## Use
 
 Plug in the device, unlock it, tap **Trust** the first time, and start
