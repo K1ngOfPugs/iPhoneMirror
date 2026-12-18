@@ -79,7 +79,16 @@ echo "iPhone Mirror installed in $prefix"
 echo "Start it from your app menu or with: iphonemirror"
 case ":$PATH:" in *":$bindir:"*) ;; *) echo "($bindir is not on your PATH)";; esac
 
-if [ -z "$udevdir" ]; then
+if [ -x "$prefix/setup-usbmuxd.sh" ]; then
+    if [ "$mode" = system ]; then
+        "$prefix/setup-usbmuxd.sh"
+    else
+        echo
+        echo "For USB mirroring, run this once. It installs the udev rule and the"
+        echo "usbmuxd that supports screen capture (Ubuntu's 1.1.1 does not):"
+        echo "  sudo $prefix/setup-usbmuxd.sh"
+    fi
+elif [ -z "$udevdir" ]; then
     echo
     echo "To let the app open the iPhone over USB, install the udev rule once:"
     echo "  sudo install -m 0644 $rule /etc/udev/rules.d/"

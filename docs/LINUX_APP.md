@@ -67,7 +67,11 @@ a Vulkan driver, X11 or Wayland, fontconfig, PipeWire, libudev, libusb and
 usbmuxd. Start it with `./iphonemirror` in the unpacked folder, or run
 `./install.sh` to add a menu entry and the `iphonemirror` command. Set
 `IPHONEMIRROR_DECODER` to a decoder built by `setup-wireless.sh` to ship it in
-the folder, so Wi-Fi mirroring needs no build on the user's machine.
+the folder, so Wi-Fi mirroring needs no build on the user's machine, and
+`IPHONEMIRROR_USBMUXD` to the folder `scripts/linux/build-usbmuxd.sh` made to
+ship a usbmuxd with capture support. `sudo ./setup-usbmuxd.sh` in the
+portable folder then points the system's usbmuxd service at it through a
+systemd drop-in and a udev rule in `/etc`; `--uninstall` undoes that.
 
 Every push to the Linux branches runs `.github/workflows/linux-release.yml`,
 which builds this folder (with the decoder) and publishes it as a
@@ -171,7 +175,7 @@ If several devices have been paired, the most recently paired one is used unless
 | Symptom | Try |
 |---|---|
 | "Connect your iPhone" although plugged in | `lsusb -d 05ac:` must list it and `systemctl is-active usbmuxd` should say `active`; check the cable |
-| "Connecting…" does not end | Unlock the device; `idevicepair validate` should report success, otherwise `idevicepair pair` |
+| "Connecting…" does not end, or "usbmuxd cannot start screen capture" | The system's usbmuxd is 1.1.1 (`usbmuxd --version`). In the portable build, run `sudo ./setup-usbmuxd.sh` and replug; from source, build one with `scripts/linux/build-usbmuxd.sh`. Otherwise unlock the device and check `idevicepair validate` |
 | "Nothing is arriving from your iPhone" | Unlock the device. The session restarts on its own |
 | The picture stays frozen although the screen changed | Right click, then **Reconnect** |
 | Repeated "Connection lost" | Reconnect the cable, then restart the device |

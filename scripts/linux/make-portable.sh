@@ -10,6 +10,8 @@
 #
 # Set IPHONEMIRROR_DECODER to a decoder built by setup-wireless.sh to ship it,
 # so Wi-Fi mirroring works without building it on the user's machine.
+# Set IPHONEMIRROR_USBMUXD to the folder build-usbmuxd.sh made to ship that
+# usbmuxd and setup-usbmuxd.sh, for distributions with usbmuxd 1.1.1.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -20,7 +22,6 @@ DIR="$OUT/$NAME"
 
 command -v patchelf >/dev/null || { echo "patchelf is required" >&2; exit 1; }
 QMAKE="$(command -v qmake6 || command -v qmake)"
-QT_LIBS="$("$QMAKE" -query QT_INSTALL_LIBS)"
 QT_PLUGINS="$("$QMAKE" -query QT_INSTALL_PLUGINS)"
 QT_QML="$("$QMAKE" -query QT_INSTALL_QML)"
 
@@ -59,7 +60,7 @@ EOF
 skip='^(ld-linux[^/]*|(libc|libm|libdl|libpthread|librt|libutil|libresolv|libnsl|libanl|libstdc\+\+|libgcc_s|libz|libcap|libxcb|libxcb-(dri2|dri3|glx|present|sync|xfixes|randr|shm|render|shape)|libpcre2-8|libffi|libexpat|libuuid|libblkid|libmount|libselinux|libudev|libsystemd|libusb-1\.0|libpipewire-0\.3|libasound|libpulse|libdbus-1|libvulkan|libgbm|libdrm|libfontconfig|libfreetype|libharfbuzz|libgpg-error|libgcrypt|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libgthread-2\.0)\.so|libGL|libEGL|libOpenGL|libva|libnvidia|libX|libxkbcommon|libwayland)'
 
 copy_deps() {
-    local f="$1" dep path base
+    local f="$1" path base
     ldd "$f" 2>/dev/null | awk '/=> \//{print $3}' | while read -r path; do
         base="$(basename "$path")"
         [[ "$base" =~ $skip ]] && continue
@@ -91,6 +92,11 @@ if [ -n "${IPHONEMIRROR_DECODER:-}" ]; then
     for license in "$(dirname "$IPHONEMIRROR_DECODER")"/LICENSE.*; do
         [ -f "$license" ] && cp "$license" "$DIR/libexec/iphonemirror/"
     done
+fi
+if [ -n "${IPHONEMIRROR_USBMUXD:-}" ]; then
+    mkdir -p "$DIR/libexec/iphonemirror"
+    cp -r "$IPHONEMIRROR_USBMUXD" "$DIR/libexec/iphonemirror/usbmuxd"
+    install -m 0755 "$ROOT/scripts/linux/setup-usbmuxd.sh" "$DIR/setup-usbmuxd.sh"
 fi
 install -m 0755 "$ROOT/scripts/linux/setup-control.sh" "$DIR/setup-control.sh"
 install -m 0755 "$ROOT/scripts/linux/portable-install.sh" "$DIR/install.sh"
@@ -129,7 +135,11 @@ Touch control and Wi-Fi mirroring need a Python helper environment. Install uv
   ./setup-control.sh
 The Wi-Fi decoder is included when this build ships libexec/iphonemirror.
 
-Wired capture needs a usbmuxd newer than 1.1.1 (git master).
+Wired capture needs a usbmuxd that supports the capture configuration.
+usbmuxd 1.1.1, which most distributions ship (Ubuntu included), does not: the
+app then stays on "Connecting…". Switch to the usbmuxd included here once with:
+  sudo ./setup-usbmuxd.sh
+then unplug and replug the iPhone. sudo ./setup-usbmuxd.sh --uninstall undoes it.
 Log: ~/.local/state/iPhoneMirror/core.log
 EOF
 
