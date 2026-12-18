@@ -68,7 +68,7 @@ iPhoneMirror 是一个面向 Windows 10/11 x64 的本地 iPhone/iPad 投屏与�
 
 > [!TIP]
 > 从安装驱动到 USB、AirPlay、多设备、独立窗口和 OBS 的完整步骤，请阅读
-> [完整使用教程](docs/USER_GUIDE.md)。
+> [完整使用教程](docs/USER_GUIDE.zh-CN.md)。
 
 ## 核心亮点
 
@@ -132,7 +132,7 @@ iPhoneMirror 的蓝牙控制受 iOS 辅助触控和 Windows 蓝牙外设模式�
 应用主题在主界面的“设置 → 应用设置”中设置。
 网络不可用或检查超时不会影响正常启动。
 
-完整操作说明见 [使用教程](docs/USER_GUIDE.md)。
+完整操作说明见 [使用教程](docs/USER_GUIDE.zh-CN.md)。
 
 目标电脑仍需要以下任一 Apple 官方组件：
 

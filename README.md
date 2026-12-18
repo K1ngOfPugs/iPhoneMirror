@@ -82,7 +82,7 @@ channel controls, and automatic downloads. App themes are configured under App
 preferences in the main window. Network failures and timeouts never block normal
 startup.
 
-The [complete user guide (Chinese)](docs/USER_GUIDE.md) covers every main interface and workflow.
+The [complete user guide](docs/USER_GUIDE.md) ([简体中文](docs/USER_GUIDE.zh-CN.md)) covers every main interface and workflow.
 
 The computer still needs either Apple Devices from Microsoft Store or the
 desktop iTunes package containing Apple Mobile Device Support. Wireless
