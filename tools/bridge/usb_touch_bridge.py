@@ -6649,9 +6649,13 @@ def main() -> int:
             'pymobiledevice3.services.mobile_image_mounter',
             'pymobiledevice3.services.cryptexd',
             'pymobiledevice3.services.diagnostics',
-            'developer_disk_image', 'pyimg4', 'qh3', 'pytun_pmd3.wintun',
+            'developer_disk_image', 'pyimg4', 'qh3',
             'usb.backend.libusb0', 'usb.backend.libusb1',
         )
+        # The Wintun driver binding loads WinDLL and exists only on Windows;
+        # the user-space tunnel used elsewhere needs no TUN device.
+        if sys.platform == 'win32':
+            modules += ('pytun_pmd3.wintun',)
         for module in modules:
             importlib.import_module(module)
         from bridge_runtime_check import check_runtime_functionality
