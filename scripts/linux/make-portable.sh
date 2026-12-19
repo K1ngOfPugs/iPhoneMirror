@@ -66,11 +66,13 @@ copy_deps() {
         [[ "$base" =~ $skip ]] && continue
         [ -e "$DIR/lib/$base" ] && continue
         cp -L "$path" "$DIR/lib/$base"
+        echo "$path" >>"$OUT/bundled-libraries.txt"
         copy_deps "$DIR/lib/$base"
     done
 }
 
 mkdir -p "$DIR/lib"
+: >"$OUT/bundled-libraries.txt"
 for f in "$DIR/bin/iphonemirror" "$DIR"/lib/*.so* $(find "$DIR/plugins" "$DIR/qml" -name '*.so'); do
     copy_deps "$f"
 done
@@ -85,6 +87,19 @@ while IFS= read -r f; do
     patchelf --set-rpath "\$ORIGIN/$rel" "$f"
 done < <(find "$DIR/plugins" "$DIR/qml" -name '*.so')
 strip --strip-unneeded "$DIR"/lib/*.so* 2>/dev/null || true
+
+# The licenses of what was bundled, from the packages it came from.
+if command -v dpkg >/dev/null; then
+    notices="$DIR/share/doc/iphonemirror/third-party"
+    mkdir -p "$notices"
+    while read -r path; do
+        dpkg -S "$(readlink -f "$path")" 2>/dev/null || dpkg -S "$path" 2>/dev/null || true
+    done <"$OUT/bundled-libraries.txt" | cut -d: -f1 | sort -u | while read -r package; do
+        if [ -f "/usr/share/doc/$package/copyright" ]; then
+            cp "/usr/share/doc/$package/copyright" "$notices/$package.copyright"
+        fi
+    done
+fi
 
 if [ -n "${IPHONEMIRROR_DECODER:-}" ]; then
     mkdir -p "$DIR/libexec/iphonemirror"
@@ -101,6 +116,7 @@ fi
 install -m 0755 "$ROOT/scripts/linux/setup-control.sh" "$DIR/setup-control.sh"
 install -m 0755 "$ROOT/scripts/linux/portable-install.sh" "$DIR/install.sh"
 cp "$ROOT/LICENSE" "$DIR/" 2>/dev/null || true
+cp "$ROOT/THIRD_PARTY_NOTICES.md" "$DIR/"
 
 mkdir -p "$DIR/share/iphonemirror/udev"
 cp "$ROOT/tools/linux/70-iphonemirror.rules" "$DIR/share/iphonemirror/udev/"

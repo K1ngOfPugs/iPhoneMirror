@@ -26,9 +26,13 @@
 >   released under GPL-3.0-only.
 >
 > This branch includes a Qt app for Linux that mirrors an iPhone or iPad over USB
-> or Wi-Fi and can control it. There is no packaged Linux release; build it from
-> source as described in [docs/LINUX_APP.md](docs/LINUX_APP.md). Unless stated
-> otherwise, the documentation below describes the upstream Windows version.
+> or Wi-Fi and controls it, through the device's developer services or as a
+> Bluetooth keyboard and mouse. Every push to `linux-port` publishes a portable
+> build on this repository's
+> [releases page](https://github.com/K1ngOfPugs/iPhoneMirror/releases); to
+> install it or build from source, see [docs/LINUX_APP.md](docs/LINUX_APP.md).
+> Unless stated otherwise, the documentation below describes the upstream
+> Windows version.
 > This fork is not affiliated with the upstream author; do not file its issues
 > upstream.
 

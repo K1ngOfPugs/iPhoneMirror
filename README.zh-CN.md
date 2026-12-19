@@ -23,8 +23,11 @@
 > - 修改说明与进度：[docs/LINUX_PORT.md](docs/LINUX_PORT.md)
 > - 许可不变：GNU GPL v3.0 only。本分支新增代码同样以 GPL-3.0-only 发布。
 >
-> Linux 适配尚未完成，**当前分支不产出可用的 Linux 发布包**。下方原有说明描述的
-> 是上游 Windows 版本的能力，请以 `docs/LINUX_PORT.md` 的状态表为准。
+> 本分支包含一个 Linux 版 Qt 应用：可通过 USB 或 Wi-Fi 镜像 iPhone/iPad，并可通过
+> 设备的开发者服务或以蓝牙键盘鼠标的方式进行控制。每次推送到 `linux-port` 都会在本仓库的
+> [Releases 页面](https://github.com/K1ngOfPugs/iPhoneMirror/releases)发布便携版；
+> 安装方法与源码构建见 [docs/LINUX_APP.md](docs/LINUX_APP.md)（英文）。除非另有说明，
+> 下方原有说明描述的是上游 Windows 版本的能力。
 > 本分支与上游作者无关联，问题请勿提交到上游仓库。
 
 <p align="center">
