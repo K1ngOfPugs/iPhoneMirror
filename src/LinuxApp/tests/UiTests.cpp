@@ -243,32 +243,44 @@ private slots:
         QTRY_VERIFY(!visibleText("Connect your iPhone"));
     }
 
-    void rightClickOpensTheMenu() {
-        auto* menu = window_->findChild<QObject*>("menu");
-        QVERIFY(menu);
-        QVERIFY(!menu->property("visible").toBool());
-        QTest::mouseClick(window_, Qt::RightButton, {},
-            {window_->width() / 2, window_->height() / 2});
-        QTRY_VERIFY(menu->property("visible").toBool());
-        QVERIFY(QMetaObject::invokeMethod(menu, "close"));
-        QTRY_VERIFY(!menu->property("visible").toBool());
-        // The headless platform leaves focus on the closed popup.
-        window_->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window_));
-        QTRY_VERIFY(QGuiApplication::focusWindow() == window_);
-    }
-
-    void clickOutsideClosesTheMenu() {
-        auto* menu = window_->findChild<QObject*>("menu");
-        QVERIFY(menu);
-        input_.calls.clear();
+    void gearOpensTheSettings() {
+        setPicture(false);
+        auto* settings = window_->findChild<QObject*>("settings");
+        auto* gear = window_->findChild<QQuickItem*>("settingsButton");
+        QVERIFY(settings);
+        QVERIFY(gear);
+        // Before a picture arrives the gear is always there.
+        QTRY_VERIFY(gear->isVisible());
+        QVERIFY(!window_->findChild<QQuickItem*>("homeButton")->isVisible());
+        // A right click no longer opens anything.
         QTest::mouseClick(window_, Qt::RightButton, {}, {10, 10});
-        QTRY_VERIFY(menu->property("visible").toBool());
-        QTest::mouseClick(window_, Qt::LeftButton, {},
-            {window_->width() - 5, window_->height() - 5});
-        QTRY_VERIFY(!menu->property("visible").toBool());
+        QTest::qWait(100);
+        QVERIFY(!settings->property("visible").toBool());
+
+        click(gear);
+        QTRY_VERIFY(settings->property("visible").toBool());
+        // A switch in it acts at once and leaves it open.
+        auto* mute = window_->findChild<QQuickItem*>("muteSwitch");
+        QVERIFY(mute);
+        QTRY_VERIFY(mute->isVisible());
+        const bool muted = controller_.muted;
+        click(mute);
+        QTRY_COMPARE(controller_.muted, !muted);
+        QVERIFY(settings->property("visible").toBool());
+        // The gear again closes it.
+        click(gear);
+        QTRY_VERIFY(!settings->property("visible").toBool());
+        controller_.muted = muted;
+        emit controller_.changed();
+
+        // So does a click outside, which goes no further.
+        click(gear);
+        QTRY_VERIFY(settings->property("visible").toBool());
+        QTest::mouseClick(window_, Qt::LeftButton, {}, {5, 5});
+        QTRY_VERIFY(!settings->property("visible").toBool());
         window_->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window_));
+        setPicture(true);
     }
 
     void controlKeyTogglesControl() {
@@ -377,7 +389,7 @@ private slots:
 
         input_.enabled = input_.ready = false;
         emit input_.changed();
-        QTRY_VERIFY(!bar->isVisible());
+        QTRY_VERIFY(!apps->isVisible());
     }
 
     void bluetoothDrivesThePointerAndKeys() {
@@ -435,6 +447,14 @@ private slots:
     }
 
 private:
+    // Clicks an item in the middle.
+    void click(QQuickItem* item) {
+        const auto at = item->mapToScene(
+            QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        QTest::mouseMove(window_, at);
+        QTest::mouseClick(window_, Qt::LeftButton, {}, at);
+    }
+
     void setPicture(bool present) {
         mirror_->hasPicture = present;
         emit mirror_->changed();

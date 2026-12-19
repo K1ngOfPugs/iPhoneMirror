@@ -85,7 +85,7 @@ rotates, and reconnects after an unplug or failure.
 
 | Action | Control |
 |---|---|
-| Menu | Right click |
+| Settings | Move the mouse, then the gear at the bottom |
 | Mute | M |
 | Screenshot (saved to `Pictures/iPhoneMirror`, at window resolution) | S |
 | Borderless window with rounded corners | B |
@@ -112,7 +112,7 @@ the session.
 
 ## Control
 
-Control is off until you turn it on (right click, or Ctrl+K).
+Control is off until you turn it on (the gear at the bottom, or Ctrl+K).
 
 Set it up once:
 
@@ -139,7 +139,7 @@ off when you no longer need control.
 | Search | Ctrl+Space |
 | Side button | Ctrl+L |
 | Volume | Ctrl+Up / Ctrl+Down |
-| Menu | Right click |
+| Settings | The gear at the bottom (move the mouse to show it); the bar also has Home, app switcher, lock and volume |
 | Mute, screenshot, borderless | Ctrl+M, Ctrl+S, Ctrl+B |
 | Control off | Ctrl+K |
 
@@ -154,7 +154,8 @@ for the device instead. This works on any iOS or iPadOS version with
 AssistiveTouch, needs a Bluetooth LE adapter and BlueZ (`bluetoothd`), and
 needs no setup script.
 
-1. Right click, **Bluetooth** › **Bluetooth keyboard and mouse**. The computer
+1. Open the settings (the gear at the bottom) and turn on **Bluetooth keyboard
+   and mouse**. The computer
    starts advertising as **iPhone Mirror**.
 2. On the device open Settings › Bluetooth and connect to it. The device list
    may show the computer's own Bluetooth name (`bluetoothctl show`) instead.
@@ -179,8 +180,8 @@ remembered.
 
 The device's pointer moves relative to its last position, so the app pushes it
 into a corner first and follows from there. If it drifts, line it up again. If
-it moves too far or too little, use **Faster pointer** or **Slower pointer** in
-the Bluetooth menu. If the pointer moves the wrong way in landscape, toggle
+it moves too far or too little, change **Pointer speed** in the
+settings. If the pointer moves the wrong way in landscape, toggle
 **Landscape turned left**.
 
 To forget the pairing, remove **iPhone Mirror** on the device and the device in
@@ -216,7 +217,7 @@ If several devices have been paired, the most recently paired one is used unless
 | "Connect your iPhone" although plugged in | `lsusb -d 05ac:` must list it and `systemctl is-active usbmuxd` should say `active`; check the cable |
 | "Connecting…" does not end, or "usbmuxd cannot start screen capture" | The system's usbmuxd is 1.1.1 (`usbmuxd --version`). In the portable build, run `sudo ./setup-usbmuxd.sh` and replug; from source, build one with `scripts/linux/build-usbmuxd.sh`. Otherwise unlock the device and check `idevicepair validate` |
 | "Nothing is arriving from your iPhone" | Unlock the device. The session restarts on its own |
-| The picture stays frozen although the screen changed | Right click, then **Reconnect** |
+| The picture stays frozen although the screen changed | The gear, then **Reconnect** |
 | Repeated "Connection lost" | Reconnect the cable, then restart the device |
 | Black picture on some videos | Protected content cannot be mirrored |
 | Wi-Fi: "Looking for your iPhone" does not end | Wake the device; both must be on the same network, and the network must allow devices to find each other |
